@@ -1,0 +1,23 @@
+name: scala_tournaments
+description: "A Flutter package providing a scrollable single-elimination tournament bracket widget."
+version: 0.1.0
+repository: https://github.com/scalasports/scala-tournaments-flutter
+
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+  flutter: ">=3.44.0"
+
+# Intentionally nothing but Flutter. The bracket knows how many rounds there
+# are, how many items are in each, and how to build a widget for one item —
+# nothing about matches, players, scores or translations. Keeping this list at
+# one entry is what makes that structural rather than a matter of discipline.
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^10.0.0 # Used for linting throughout subpackages.
+
+flutter:

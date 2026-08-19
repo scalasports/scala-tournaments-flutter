@@ -31,7 +31,7 @@ class BracketPlaygroundScreen extends StatefulWidget {
 }
 
 class _BracketPlaygroundScreenState extends State<BracketPlaygroundScreen> {
-  static const _labels = ['R16', 'QF', 'SF', 'F'];
+  static const _labels = ['R32', 'R16', 'QF', 'SF', 'F'];
 
   double _roundFraction = 0.695;
   double _roundGap = 49;

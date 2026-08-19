@@ -32,15 +32,17 @@ void main() {
     ) async {
       final controller = await pumpBracket(tester, rounds: uniformDraw);
       final vertical = controller.verticalScrollController;
-      final rects = bracketOf(tester).cardRects;
+      final compact = bracketOf(tester).compactCardRects;
 
-      unawaited(controller.animateToRound(2));
+      unawaited(controller.animateToRound(1));
       await tester.pumpAndSettle();
 
-      await tester.fling(find.text('r2m0'), const Offset(0, 2000), 4000);
+      await tester.fling(find.text('r1m0'), const Offset(0, 2000), 4000);
       await tester.pumpAndSettle();
 
-      expect(rects[2].first.top - vertical.offset, firstCardTop);
+      // Round 1 is too tall to fit even gathered, so it keeps a scrollable
+      // range; the ceiling is its gathered first card, clear of the header.
+      expect(compact[1].first.top - vertical.offset, firstCardTop);
       expect(vertical.offset, greaterThan(0));
     });
 
@@ -68,6 +70,28 @@ void main() {
       expect(vertical.offset, resting);
     });
 
+    testWidgets('never invert while a drag crosses into a locked round', (
+      tester,
+    ) async {
+      final controller = await pumpBracket(tester, rounds: uniformDraw);
+      final horizontal = controller.horizontalScrollController;
+
+      // Round 1 keeps a real scrollable range even gathered; round 2 locks to
+      // a single offset. Crossing from one to the other mid-gesture must pass
+      // through *touching* bounds, never inverted ones — the vertical physics
+      // runs applyBoundaryConditions on every tick and asserts min <= max.
+      controller.beginGesture();
+      var locked = false;
+      for (var i = 0; i <= 40; i++) {
+        horizontal.jumpTo(roundExtent * (1 + i / 40));
+        await tester.pump();
+        final (:min, :max) = controller.bounds.value;
+        expect(min, lessThanOrEqualTo(max), reason: 'inverted at step $i');
+        locked = locked || min == max;
+      }
+      expect(locked, isTrue, reason: 'the sweep should end locked on round 2');
+    });
+
     testWidgets('hold a hard fling inside the bounds', (tester) async {
       final controller = await pumpBracket(tester, rounds: uniformDraw);
       final vertical = controller.verticalScrollController;
@@ -76,7 +100,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(vertical.offset, lessThanOrEqualTo(controller.bounds.value.max));
-      expect(vertical.offset, greaterThanOrEqualTo(controller.bounds.value.min));
+      expect(
+        vertical.offset,
+        greaterThanOrEqualTo(controller.bounds.value.min),
+      );
     });
   });
 

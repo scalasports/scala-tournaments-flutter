@@ -66,6 +66,20 @@ void main() {
       );
     });
 
+    testWidgets('semi finals gathered', (tester) async {
+      final controller = await pumpGolden(tester);
+      unawaited(controller.animateToRound(2));
+      await tester.pumpAndSettle();
+
+      // The motivating case: laid out, the two semi-finals sit further apart
+      // than the viewport is tall and only one can ever be on screen. Gathered
+      // they read as a pair, centred below the header band.
+      await expectLater(
+        find.byType(TournamentBracket<TestMatch>),
+        matchesGoldenFile('goldens/bracket_semi_finals.png'),
+      );
+    });
+
     testWidgets('final', (tester) async {
       final controller = await pumpGolden(tester);
       unawaited(controller.animateToRound(3));

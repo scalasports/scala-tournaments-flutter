@@ -24,6 +24,8 @@ class BracketCanvas extends MultiChildRenderObjectWidget {
     required this.connectorSpineFraction,
     required this.headerBackgroundColor,
     required this.verticalOffset,
+    required this.roundProgress,
+    required this.compactRounds,
     required this.hasHeaders,
     required this.onGeometryChanged,
     super.key,
@@ -43,6 +45,8 @@ class BracketCanvas extends MultiChildRenderObjectWidget {
   final double connectorSpineFraction;
   final Color? headerBackgroundColor;
   final ValueListenable<double> verticalOffset;
+  final ValueListenable<double> roundProgress;
+  final bool compactRounds;
   final bool hasHeaders;
   final ValueChanged<RenderBracket?> onGeometryChanged;
 
@@ -63,6 +67,8 @@ class BracketCanvas extends MultiChildRenderObjectWidget {
       connectorSpineFraction: connectorSpineFraction,
       headerBackgroundColor: headerBackgroundColor,
       verticalOffset: verticalOffset,
+      roundProgress: roundProgress,
+      compactRounds: compactRounds,
       hasHeaders: hasHeaders,
     );
     onGeometryChanged(renderObject);
@@ -86,6 +92,8 @@ class BracketCanvas extends MultiChildRenderObjectWidget {
       ..connectorSpineFraction = connectorSpineFraction
       ..headerBackgroundColor = headerBackgroundColor
       ..verticalOffset = verticalOffset
+      ..roundProgress = roundProgress
+      ..compactRounds = compactRounds
       ..hasHeaders = hasHeaders;
     onGeometryChanged(renderObject);
   }

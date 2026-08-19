@@ -24,8 +24,7 @@ const double firstCardTop = 16 + 28;
 List<List<TestMatch>> drawOf(List<int> sizes, {double height = 142}) => [
   for (var r = 0; r < sizes.length; r++)
     [
-      for (var i = 0; i < sizes[r]; i++)
-        TestMatch('r${r}m$i', height: height),
+      for (var i = 0; i < sizes[r]; i++) TestMatch('r${r}m$i', height: height),
     ],
 ];
 
@@ -37,6 +36,7 @@ Future<TournamentBracketController> pumpBracket(
   required List<List<TestMatch>> rounds,
   TournamentBracketController? controller,
   bool withHeaders = true,
+  bool compactRounds = true,
   Size viewport = const Size(viewportWidth, viewportHeight),
 }) async {
   tester.view
@@ -52,13 +52,12 @@ Future<TournamentBracketController> pumpBracket(
       home: TournamentBracket<TestMatch>(
         controller: bracketController,
         rounds: rounds,
+        compactRounds: compactRounds,
         itemBuilder: (context, match) => SizedBox(
           height: match.height,
           child: Text(match.label),
         ),
-        headerBuilder: withHeaders
-            ? (context, round) => Text('H$round')
-            : null,
+        headerBuilder: withHeaders ? (context, round) => Text('H$round') : null,
       ),
     ),
   );

@@ -232,6 +232,10 @@ class TournamentBracketController extends ChangeNotifier {
   /// One vertical resting offset per round, walking the focus chain in both
   /// directions from the focused match.
   ///
+  /// The stop of [fromRound] itself is the current offset: the viewer put that
+  /// round where it is, and revealing its focused match would make it jump at
+  /// the first pixel of a swipe.
+  ///
   /// Forward, match `i` leads into match `i ~/ 2`. Backward, it is fed by
   /// matches `i * 2` and `i * 2 + 1`, so the stop reveals both where they fit.
   ///
@@ -250,10 +254,10 @@ class TournamentBracketController extends ChangeNotifier {
 
     var index = fromIndex;
     var previous = offset;
-    for (var r = fromRound; r < rects.length; r++) {
+    for (var r = fromRound + 1; r < rects.length; r++) {
+      index = index ~/ 2;
       previous = _revealOffsetFor(previous, rects[r][index]);
       stops[r] = previous;
-      index = index ~/ 2;
     }
 
     index = fromIndex;

@@ -152,6 +152,32 @@ void main() {
       expect(vertical.offset, closeTo(origin, 0.01));
     });
 
+    testWidgets('does not move the round in view when a swipe starts', (
+      tester,
+    ) async {
+      final controller = await pumpBracket(tester, rounds: uniformDraw);
+      final vertical = controller.verticalScrollController;
+
+      // Scroll until match 2 is the one nearest the header, partly under it.
+      vertical.jumpTo(bracketOf(tester).cardRects[0][2].top - 28 + 30);
+      await tester.pump();
+      final origin = vertical.offset;
+
+      // The first pixels of a sideways swipe barely leave the round, so the
+      // vertical axis must barely move too, instead of first scrolling the
+      // partly hidden match into view.
+      final horizontal = controller.horizontalScrollController;
+      controller.beginGesture();
+      horizontal.jumpTo(1);
+      await tester.pump();
+      expect(vertical.offset, closeTo(origin, 1));
+
+      // And giving the swipe up leaves the round exactly where it was.
+      horizontal.jumpTo(0);
+      await tester.pump();
+      expect(vertical.offset, closeTo(origin, 0.01));
+    });
+
     testWidgets('interpolates the round bounds rather than stepping', (
       tester,
     ) async {

@@ -12,6 +12,8 @@
   default.
 * New `TournamentBracketController.roundProgress`, the continuous counterpart
   of `round`.
+* Fixed the round in view jumping vertically at the start of a horizontal swipe
+  when its topmost match was partly hidden under the header.
 
 ## 0.1.0
 

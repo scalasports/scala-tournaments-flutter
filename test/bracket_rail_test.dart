@@ -156,10 +156,9 @@ void main() {
       tester,
     ) async {
       final controller = await pumpBracket(tester, rounds: uniformDraw);
-      final vertical = controller.verticalScrollController;
-
       // Scroll until match 2 is the one nearest the header, partly under it.
-      vertical.jumpTo(bracketOf(tester).cardRects[0][2].top - 28 + 30);
+      final vertical = controller.verticalScrollController
+        ..jumpTo(bracketOf(tester).cardRects[0][2].top - 28 + 30);
       await tester.pump();
       final origin = vertical.offset;
 

@@ -7,10 +7,12 @@ import 'scrolling/round_snap_physics.dart';
 import 'tournament_bracket_controller.dart';
 
 /// Builds the card for one entry in the draw.
-typedef TournamentItemBuilder<T> = Widget Function(BuildContext context, T item);
+typedef TournamentItemBuilder<T> =
+    Widget Function(BuildContext context, T item);
 
 /// Builds the pinned header for round [round], counting from zero.
-typedef TournamentHeaderBuilder = Widget Function(BuildContext context, int round);
+typedef TournamentHeaderBuilder =
+    Widget Function(BuildContext context, int round);
 
 /// A scrollable single-elimination tournament bracket.
 ///
@@ -57,18 +59,21 @@ class TournamentBracket<T> extends StatefulWidget {
     this.connectorStrokeWidth = 1,
     this.connectorSpineFraction = 0.58,
     this.headerBackgroundColor,
+    this.compactRounds = true,
     super.key,
-  }) : assert(() {
-         if (rounds.isEmpty) return false;
-         final first = rounds.first.length;
-         if (first < 1 || (first & (first - 1)) != 0) return false;
-         for (var r = 0; r < rounds.length; r++) {
-           if (rounds[r].length != first >> r) return false;
-         }
-         return rounds.last.length == 1;
-       }(),
-       'rounds must be a power-of-two draw halving to a single final '
-       '(e.g. [8, 4, 2, 1]). Pad byes into the first round before passing it in.');
+  }) : assert(
+         () {
+           if (rounds.isEmpty) return false;
+           final first = rounds.first.length;
+           if (first < 1 || (first & (first - 1)) != 0) return false;
+           for (var r = 0; r < rounds.length; r++) {
+             if (rounds[r].length != first >> r) return false;
+           }
+           return rounds.last.length == 1;
+         }(),
+         'rounds must be a power-of-two draw halving to a single final '
+         '(e.g. [8, 4, 2, 1]). Pad byes into the first round before passing it in.',
+       );
 
   final TournamentBracketController controller;
 
@@ -112,6 +117,28 @@ class TournamentBracket<T> extends StatefulWidget {
   /// the band transparent, so cards show through as they pass under it.
   final Color? headerBackgroundColor;
 
+  /// Whether the round filling the viewport gathers into the first round's own
+  /// spacing — [pairGap] within a feeding pair, [groupGap] between pairs — and
+  /// centres itself when it fits.
+  ///
+  /// The bracket's layout is span-preserving: each round's cards cover the
+  /// same vertical span as the first round's, so the gaps roughly double every
+  /// round and a late round can spread its two cards further apart than the
+  /// viewport is tall. Gathering undoes that for whichever round is in view,
+  /// and the rounds after it re-anchor on the moved feeder midpoints — so the
+  /// peeking next round sits beside the pair that feeds it and the connectors
+  /// always point at cards. A round stays gathered once the viewer moves past
+  /// it, so advancing through the draw never springs the round just left
+  /// behind back apart.
+  /// How far a round has gathered is a pure function of the horizontal offset,
+  /// so a drag gathers it progressively under the finger, a reversed drag
+  /// retraces exactly, and a chip tap animates through
+  /// [TournamentBracketController.animateToRound] with no second animation to
+  /// cancel. The first round is a fixed point of its own rule and never moves.
+  ///
+  /// On by default; off restores the plain span-preserving layout.
+  final bool compactRounds;
+
   @override
   State<TournamentBracket<T>> createState() => _TournamentBracketState<T>();
 }
@@ -132,7 +159,10 @@ class _TournamentBracketState<T> extends State<TournamentBracket<T>> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.attachGeometry(null);
       _scheduleRefresh();
-    } else if (oldWidget.rounds.length != widget.rounds.length) {
+    } else if (oldWidget.rounds.length != widget.rounds.length ||
+        oldWidget.compactRounds != widget.compactRounds) {
+      // Toggling compaction swaps the geometry the bounds were computed from,
+      // so they have to be re-derived even though nothing scrolled.
       _scheduleRefresh();
     }
   }
@@ -214,11 +244,14 @@ class _TournamentBracketState<T> extends State<TournamentBracket<T>> {
                   connectorSpineFraction: widget.connectorSpineFraction,
                   headerBackgroundColor: widget.headerBackgroundColor,
                   verticalOffset: controller.verticalOffset,
+                  roundProgress: controller.roundProgress,
+                  compactRounds: widget.compactRounds,
                   hasHeaders: headerBuilder != null,
                   onGeometryChanged: controller.attachGeometry,
                   children: <Widget>[
                     for (final round in widget.rounds)
-                      for (final item in round) widget.itemBuilder(context, item),
+                      for (final item in round)
+                        widget.itemBuilder(context, item),
                     if (headerBuilder != null)
                       for (var r = 0; r < widget.rounds.length; r++)
                         Align(

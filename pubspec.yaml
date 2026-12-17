@@ -1,6 +1,6 @@
 name: scala_tournaments
 description: "A Flutter package providing a scrollable single-elimination tournament bracket widget."
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/scalasports/scala-tournaments-flutter
 
 environment:

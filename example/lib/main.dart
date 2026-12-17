@@ -31,13 +31,14 @@ class BracketPlaygroundScreen extends StatefulWidget {
 }
 
 class _BracketPlaygroundScreenState extends State<BracketPlaygroundScreen> {
-  static const _labels = ['R16', 'QF', 'SF', 'F'];
+  static const _labels = ['R32', 'R16', 'QF', 'SF', 'F'];
 
   double _roundFraction = 0.695;
   double _roundGap = 49;
   double _pairGap = 29;
   double _groupGap = 52;
   bool _showHeaders = true;
+  bool _compactRounds = true;
   bool _showControls = false;
 
   late TournamentBracketController _controller = _createController();
@@ -104,6 +105,7 @@ class _BracketPlaygroundScreenState extends State<BracketPlaygroundScreen> {
               pairGap: _pairGap,
               groupGap: _groupGap,
               showHeaders: _showHeaders,
+              compactRounds: _compactRounds,
               onRoundFractionChanged: (value) {
                 _roundFraction = value;
                 _rebuildController();
@@ -116,6 +118,8 @@ class _BracketPlaygroundScreenState extends State<BracketPlaygroundScreen> {
               onGroupGapChanged: (value) => setState(() => _groupGap = value),
               onShowHeadersChanged: (value) =>
                   setState(() => _showHeaders = value),
+              onCompactRoundsChanged: (value) =>
+                  setState(() => _compactRounds = value),
             ),
           Expanded(
             child: TournamentBracket<DemoMatch>(
@@ -123,6 +127,7 @@ class _BracketPlaygroundScreenState extends State<BracketPlaygroundScreen> {
               rounds: demoDraw,
               pairGap: _pairGap,
               groupGap: _groupGap,
+              compactRounds: _compactRounds,
               headerBackgroundColor: const Color(0xEBF7F7F7),
               itemBuilder: (context, match) => DemoMatchCard(
                 match: match,
@@ -161,11 +166,13 @@ class PlaygroundControls extends StatelessWidget {
     required this.pairGap,
     required this.groupGap,
     required this.showHeaders,
+    required this.compactRounds,
     required this.onRoundFractionChanged,
     required this.onRoundGapChanged,
     required this.onPairGapChanged,
     required this.onGroupGapChanged,
     required this.onShowHeadersChanged,
+    required this.onCompactRoundsChanged,
     super.key,
   });
 
@@ -174,11 +181,13 @@ class PlaygroundControls extends StatelessWidget {
   final double pairGap;
   final double groupGap;
   final bool showHeaders;
+  final bool compactRounds;
   final ValueChanged<double> onRoundFractionChanged;
   final ValueChanged<double> onRoundGapChanged;
   final ValueChanged<double> onPairGapChanged;
   final ValueChanged<double> onGroupGapChanged;
   final ValueChanged<bool> onShowHeadersChanged;
+  final ValueChanged<bool> onCompactRoundsChanged;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -222,6 +231,13 @@ class PlaygroundControls extends StatelessWidget {
             title: const Text('headerBuilder'),
             value: showHeaders,
             onChanged: onShowHeadersChanged,
+          ),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('compactRounds'),
+            value: compactRounds,
+            onChanged: onCompactRoundsChanged,
           ),
         ],
       ),

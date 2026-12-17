@@ -62,6 +62,14 @@ class TournamentBracketController extends ChangeNotifier {
   /// The vertical scroll offset, for pinning the headers.
   final ValueNotifier<double> verticalOffset = ValueNotifier<double>(0);
 
+  /// The horizontal position measured in rounds, continuous where [round] is
+  /// rounded.
+  ///
+  /// How far each round has gathered toward its compact form is a pure
+  /// function of this value, so the canvas repaints off it directly — the same
+  /// contract [verticalOffset] has with the pinned headers.
+  final ValueNotifier<double> roundProgress = ValueNotifier<double>(0);
+
   /// Vertical limits of the round in view, fed to the vertical physics.
   final ValueNotifier<({double min, double max})> bounds =
       ValueNotifier<({double min, double max})>((min: 0, max: 0));
@@ -153,7 +161,10 @@ class TournamentBracketController extends ChangeNotifier {
 
     // Sub-linear in distance: a fixed duration feels sluggish for one round and
     // violent across four.
-    final milliseconds = (220 + 110 * math.sqrt(rounds)).round().clamp(220, 620);
+    final milliseconds = (220 + 110 * math.sqrt(rounds)).round().clamp(
+      220,
+      620,
+    );
 
     return _horizontalScrollController.animateTo(
       destination,
@@ -167,6 +178,12 @@ class TournamentBracketController extends ChangeNotifier {
   }
 
   void _onHorizontalChanged() {
+    // Published before the readiness gate: painting needs the progress as soon
+    // as the horizontal axis exists, which is a frame or two before the
+    // vertical one has dimensions.
+    if (_horizontalScrollController.hasClients) {
+      roundProgress.value = _horizontalScrollController.offset / roundExtent;
+    }
     if (!_isReady) return;
 
     final x = _horizontalScrollController.offset;
@@ -189,9 +206,15 @@ class TournamentBracketController extends ChangeNotifier {
   /// The match a gesture should follow: the card in [roundIndex] nearest the
   /// top of the viewport, below the pinned header. At rest that is the
   /// top-left card.
+  ///
+  /// Measured against the *effective* rects — where the cards are drawn right
+  /// now, part-way gathered — not the laid-out ones. Otherwise focus would
+  /// flip to a different match the moment a round compacted under it.
   int _focusedIndexIn(int roundIndex) {
     final geometry = _geometry!;
-    final rects = geometry.cardRects[roundIndex];
+    final rects = geometry.effectiveCardRects(
+      _horizontalScrollController.offset / roundExtent,
+    )[roundIndex];
     final line = _verticalScrollController.offset + geometry.headerHeight;
 
     var best = 0;
@@ -209,22 +232,32 @@ class TournamentBracketController extends ChangeNotifier {
   /// One vertical resting offset per round, walking the focus chain in both
   /// directions from the focused match.
   ///
+  /// The stop of [fromRound] itself is the current offset: the viewer put that
+  /// round where it is, and revealing its focused match would make it jump at
+  /// the first pixel of a swipe.
+  ///
   /// Forward, match `i` leads into match `i ~/ 2`. Backward, it is fed by
   /// matches `i * 2` and `i * 2 + 1`, so the stop reveals both where they fit.
+  ///
+  /// Built from the *compact* rects: a round is fully gathered by the time the
+  /// rail rests on its stop, so aiming at the laid-out positions would reveal
+  /// the space a card had already vacated. This also shrinks the backward
+  /// feeder union — two gathered feeders sit a pair gap apart, not half a
+  /// round — which is what lets a step back show both of them at once.
   List<double> _buildRailStops({
     required int fromRound,
     required int fromIndex,
   }) {
-    final rects = _geometry!.cardRects;
+    final rects = _geometry!.compactCardRects;
     final offset = _verticalScrollController.offset;
     final stops = List<double>.filled(rects.length, offset);
 
     var index = fromIndex;
     var previous = offset;
-    for (var r = fromRound; r < rects.length; r++) {
+    for (var r = fromRound + 1; r < rects.length; r++) {
+      index = index ~/ 2;
       previous = _revealOffsetFor(previous, rects[r][index]);
       stops[r] = previous;
-      index = index ~/ 2;
     }
 
     index = fromIndex;
@@ -281,9 +314,14 @@ class TournamentBracketController extends ChangeNotifier {
   /// Interpolated exactly the way the rail interpolates its stops. Stepping
   /// them at the round midpoint would make the floor jump under the viewer
   /// mid-swipe.
+  ///
+  /// The limits are the *gathered* round's, matching the rail: both aim at the
+  /// form the round has once it fills the viewport. Bounds that tracked the
+  /// partially-gathered in-between forms instead would disagree with the stops
+  /// mid-drag and fight them for the axis.
   ({double min, double max}) _boundsFor(double x) {
     final geometry = _geometry!;
-    final roundBounds = geometry.roundBounds;
+    final roundBounds = geometry.compactRoundBounds;
     final position = _verticalScrollController.position;
 
     final progress = x / roundExtent;
@@ -291,8 +329,11 @@ class TournamentBracketController extends ChangeNotifier {
     final next = math.min(r + 1, roundBounds.length - 1);
     final t = clampDouble(progress - r, 0, 1);
     final top = lerpDouble(roundBounds[r].top, roundBounds[next].top, t)!;
-    final bottom =
-        lerpDouble(roundBounds[r].bottom, roundBounds[next].bottom, t)!;
+    final bottom = lerpDouble(
+      roundBounds[r].bottom,
+      roundBounds[next].bottom,
+      t,
+    )!;
 
     final viewMax = position.maxScrollExtent;
     final atTop = clampDouble(
@@ -310,7 +351,10 @@ class TournamentBracketController extends ChangeNotifier {
     // naive range comes out inverted — which breaks applyBoundaryConditions and
     // makes `clamp` throw, since it asserts min <= max. Lock the axis at the
     // offset that centres the round; the midpoint of the two offsets *is* that
-    // offset once the header is accounted for.
+    // offset once the header is accounted for. With compaction on, this is the
+    // branch that centres every round short enough to gather into view — the
+    // rail's lerped target gets squeezed into the locked offset as the bounds
+    // narrow, so arrival at the stop and arrival at centre coincide.
     if (atBottom <= atTop) {
       final locked = clampDouble((atTop + atBottom) / 2, 0, viewMax);
       return (min: locked, max: locked);
@@ -328,6 +372,7 @@ class TournamentBracketController extends ChangeNotifier {
       ..dispose();
     round.dispose();
     verticalOffset.dispose();
+    roundProgress.dispose();
     bounds.dispose();
     super.dispose();
   }
@@ -382,7 +427,8 @@ class _RoundScrollPosition extends ScrollPositionWithSingleContext {
 
     final result = super.applyViewportDimension(viewportDimension);
     final oldPixels = hasPixels ? pixels : null;
-    final round = (oldPixels == null || oldDimension == null || oldDimension == 0)
+    final round =
+        (oldPixels == null || oldDimension == null || oldDimension == 0)
         ? bracket.initialRound.toDouble()
         : oldPixels / _extentFor(oldDimension);
     final newPixels = round * _extentFor(viewportDimension);
